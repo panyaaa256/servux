@@ -139,6 +139,12 @@ public class ServuxVerifyCommand
 			throw StringUtils.translateError("servux.litematics.verify.error.interop_disabled");
 		}
 
+		// The API judges this too; asking first gives a clearer error than "already running"
+		if (!LitematicsDataProvider.INSTANCE.canStartTask(ServerTaskKind.VERIFY, source.getPlayer(), source))
+		{
+			throw StringUtils.translateError("servux.litematics.error.insufficent_for_verify");
+		}
+
 		MinecraftServer server = source.getServer();
 		SyncmaticaBridge.SyncmaticaPlacement info = SyncmaticaBridge.INSTANCE.findPlacement(server, name);
 

@@ -16,6 +16,16 @@ public class PermissionsUtil
 		return Permissions.require(node, PermissionLevel.byId(Mth.clamp(level, 0, PermissionLevel.OWNERS.id())));
 	}
 
+	/**
+	 * Checks a command source rather than an entity, so that a non-player source such as
+	 * the server console is judged too. The console holds every permission level, so it
+	 * passes any check that falls back to a level.
+	 */
+	public static boolean check(@NotNull CommandSourceStack source, @NotNull String node, int level)
+	{
+		return require(node, level).test(source);
+	}
+
 	public static boolean check(Entity entity, @NotNull String node, int level)
 	{
 		return Permissions.check(entity, node, PermissionLevel.byId(Mth.clamp(level, 0, PermissionLevel.OWNERS.id())));

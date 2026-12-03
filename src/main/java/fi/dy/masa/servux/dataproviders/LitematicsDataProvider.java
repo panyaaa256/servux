@@ -564,9 +564,10 @@ public class LitematicsDataProvider extends DataProviderBase
 	 * {@code InfoHudSync}, not by a client - the C2S side of the task protocol is
 	 * {@link #onTaskRequest}.
 	 */
-	public void onTaskStatusSync(ServerPlayer player, CompoundData tags)
+	public void onTaskStatusSync(@Nullable ServerPlayer player, CompoundData tags)
 	{
-		if (!this.isPlayerRegistered(player) || !this.isEnabled() ||
+		// A task started from the console has nobody to show a HUD to
+		if (player == null || !this.isPlayerRegistered(player) || !this.isEnabled() ||
 			tags == null || tags.isEmpty())
 		{
 			return;
@@ -656,6 +657,37 @@ public class LitematicsDataProvider extends DataProviderBase
 
 		return owner.equals(ServerTaskSession.CONSOLE_OWNER)
 		       ? null : level.getServer().getPlayerList().getPlayer(owner);
+	}
+
+	/**
+	 * Whether a server side task may be started for this requester.
+	 * <p>
+	 * A command source is judged as itself, which lets a non-player source such as the
+	 * server console through: it holds every permission level. Without a source the request
+	 * came from a packet, so the requester has to be an online player with the permission.
+	 *
+	 * @param player the requesting player, or null for a non-player source
+	 * @param source the command source, or null for a packet request
+	 */
+	public boolean canStartTask(ServerTaskKind kind, @Nullable ServerPlayer player, @Nullable CommandSourceStack source)
+	{
+		if (source != null)
+		{
+			return this.hasPermissionFor(source, kind);
+		}
+
+		return player != null && this.hasPermissionFor(player, kind);
+	}
+
+	/** The permission gate for each kind of server side task, for a command source. */
+	public boolean hasPermissionFor(CommandSourceStack source, ServerTaskKind kind)
+	{
+		return switch (kind)
+		{
+			case VERIFY -> this.hasPermissionsForVerify(source);
+			case ANALYZE -> this.hasPermissionsForAnalyze(source);
+			case MATERIALS -> this.hasPermissionsForMaterials(source);
+		};
 	}
 
 	/** The permission gate for each kind of server side task. */
@@ -1132,8 +1164,11 @@ public class LitematicsDataProvider extends DataProviderBase
 	{
 		ServerPlayer player = this.taskPlayerFor(level, owner, source);
 
-		if (player == null)
+		// Judged here rather than by each caller, so that every way in - a packet, a player's
+		// command or the console - goes through the same gate
+		if (!this.canStartTask(ServerTaskKind.VERIFY, player, source))
 		{
+			Servux.debugLog("litematic_data: Denying verify of placement '{}', Insufficient Permissions.", placement.getName());
 			return null;
 		}
 
@@ -1146,7 +1181,8 @@ public class LitematicsDataProvider extends DataProviderBase
 			return null;
 		}
 
-		TaskContext ctx = new TaskContext(level.getServer(), level, player, placement.getName(), System.currentTimeMillis());
+		TaskContext ctx = new TaskContext(level.getServer(), level, player, placement.getOrigin(),
+		                                  placement.getName(), System.currentTimeMillis(), null);
 
 		// A layer range only takes effect when the behavior asks for it; see shouldPasteBlock()
 		PasteLayerBehavior layerBehavior = layerRange != null ? PasteLayerBehavior.RENDERED_ONLY : PasteLayerBehavior.ALL;
@@ -1308,8 +1344,11 @@ public class LitematicsDataProvider extends DataProviderBase
 
 		ServerPlayer player = this.taskPlayerFor(level, owner, source);
 
-		if (player == null)
+		// Judged here rather than by each caller, so that every way in - a packet, a player's
+		// command or the console - goes through the same gate
+		if (!this.canStartTask(ServerTaskKind.ANALYZE, player, source))
 		{
+			Servux.debugLog("litematic_data: Denying analysis of area '{}', Insufficient Permissions.", area.getName());
 			return null;
 		}
 
@@ -1322,7 +1361,8 @@ public class LitematicsDataProvider extends DataProviderBase
 			return null;
 		}
 
-		TaskContext ctx = new TaskContext(level.getServer(), level, player, area.getName(), System.currentTimeMillis());
+		TaskContext ctx = new TaskContext(level.getServer(), level, player, area.getEffectiveOrigin(),
+		                                  area.getName(), System.currentTimeMillis(), null);
 
 		ServerChunkLoader chunkLoader = this.chunkWalkForceLoadChunks.getValue()
 		                              ? new ServerChunkLoader(level,
@@ -1445,8 +1485,11 @@ public class LitematicsDataProvider extends DataProviderBase
 	{
 		ServerPlayer player = this.taskPlayerFor(level, owner, source);
 
-		if (player == null)
+		// Judged here rather than by each caller, so that every way in - a packet, a player's
+		// command or the console - goes through the same gate
+		if (!this.canStartTask(ServerTaskKind.MATERIALS, player, source))
 		{
+			Servux.debugLog("litematic_data: Denying material list of placement '{}', Insufficient Permissions.", placement.getName());
 			return null;
 		}
 
@@ -1459,7 +1502,8 @@ public class LitematicsDataProvider extends DataProviderBase
 			return null;
 		}
 
-		TaskContext ctx = new TaskContext(level.getServer(), level, player, placement.getName(), System.currentTimeMillis());
+		TaskContext ctx = new TaskContext(level.getServer(), level, player, placement.getOrigin(),
+		                                  placement.getName(), System.currentTimeMillis(), null);
 
 		// A layer range only takes effect when the behavior asks for it; see shouldPasteBlock()
 		PasteLayerBehavior layerBehavior = layerRange != null ? PasteLayerBehavior.RENDERED_ONLY : PasteLayerBehavior.ALL;
@@ -1625,6 +1669,30 @@ public class LitematicsDataProvider extends DataProviderBase
 	public boolean hasPermissionsForVerify(ServerPlayer player)
 	{
 		return this.hasPermission(player) && PermissionsUtil.check(player, this.permNode + ".verify", this.verifyPermissionLevel.getValue());
+	}
+
+	/** {@link #hasPermission(ServerPlayer)} for a command source, which may be the console. */
+	public boolean hasPermission(CommandSourceStack source)
+	{
+		return PermissionsUtil.check(source, this.permNode, this.permissionLevel.getValue());
+	}
+
+	/** {@link #hasPermissionsForVerify(ServerPlayer)} for a command source, which may be the console. */
+	public boolean hasPermissionsForVerify(CommandSourceStack source)
+	{
+		return this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".verify", this.verifyPermissionLevel.getValue());
+	}
+
+	/** {@link #hasPermissionsForAnalyze(ServerPlayer)} for a command source, which may be the console. */
+	public boolean hasPermissionsForAnalyze(CommandSourceStack source)
+	{
+		return this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".analyze", this.analyzePermissionLevel.getValue());
+	}
+
+	/** {@link #hasPermissionsForMaterials(ServerPlayer)} for a command source, which may be the console. */
+	public boolean hasPermissionsForMaterials(CommandSourceStack source)
+	{
+		return this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".materials", this.materialsPermissionLevel.getValue());
 	}
 
 	public boolean hasPermissionsForAnalyze(ServerPlayer player)
