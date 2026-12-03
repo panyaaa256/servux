@@ -90,6 +90,12 @@ public class ServuxAnalyzeCommand
 		CommandSourceStack source = ctx.getSource();
 		ServerLevel level = source.getLevel();
 
+		// The API judges this too; asking first gives a clearer error than "already running"
+		if (!LitematicsDataProvider.INSTANCE.canStartTask(ServerTaskKind.ANALYZE, source.getPlayer(), source))
+		{
+			throw StringUtils.translateError("servux.litematics.error.insufficent_for_analyze");
+		}
+
 		BlockPos from = BlockPosArgument.getBlockPos(ctx, "from");
 		BlockPos to = BlockPosArgument.getBlockPos(ctx, "to");
 

@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nullable;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -35,7 +34,7 @@ public abstract class TaskBase implements ITask
 		this.context = context;
 		this.setCompletionListener(this.context.listener());
 		this.infoHudSync = new InfoHudSync();
-		this.chunkPosComparator = this.chunkPosComparator.setReferencePosition(context.player().blockPosition());
+		this.chunkPosComparator = this.chunkPosComparator.setReferencePosition(context.referencePosition());
 //		this.blockPosComparator = this.blockPosComparator.setReferencePosition(context.player().blockPosition());
 	}
 
@@ -159,9 +158,9 @@ public abstract class TaskBase implements ITask
 			List<ChunkPos> list = new ArrayList<>(pendingChunks);
 			InfoHudSyncChunks infoHud = new InfoHudSyncChunks();
 
-			chunkPosComparator.setReferencePosition(BlockPos.containing(this.context.player().position()));
-			chunkPosComparator.setClosestFirst(true);
-			list.sort(chunkPosComparator);
+			this.chunkPosComparator.setReferencePosition(this.context.referencePosition());
+			this.chunkPosComparator.setClosestFirst(true);
+			list.sort(this.chunkPosComparator);
 
 //			final String pre = ChatFormatting.WHITE.toString() + ChatFormatting.BOLD.toString();
 //			final String title = StringUtils.translateAsString("servux.scheduler.hud_sync.title.remaining_chunks", this.getDisplayName(), pendingChunks.size());

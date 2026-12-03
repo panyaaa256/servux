@@ -24,6 +24,11 @@ public class TaskFeedbackListener implements ITaskCompletionListener
 
 	public void displayFeedback(TaskContext context)
 	{
+		if (context.player() == null)
+		{
+			return;
+		}
+
 		if (!this.feedback.isEmpty())
 		{
 			for (Component line : this.feedback)
@@ -51,7 +56,7 @@ public class TaskFeedbackListener implements ITaskCompletionListener
 			this.clearFeedback();
 		}
 
-		if (LitematicsDataProvider.INSTANCE.shouldSendPlayerTaskFeedback())
+		if (LitematicsDataProvider.INSTANCE.shouldSendPlayerTaskFeedback() && context.player() != null)
 		{
 			context.player().sendSystemMessage(StringUtils.translate("servux.scheduler.feedback.completed", context.name(), (System.currentTimeMillis() - context.startTime())), false);
 		}
@@ -70,7 +75,7 @@ public class TaskFeedbackListener implements ITaskCompletionListener
 			this.clearFeedback();
 		}
 
-		if (LitematicsDataProvider.INSTANCE.shouldSendPlayerTaskFeedback())
+		if (LitematicsDataProvider.INSTANCE.shouldSendPlayerTaskFeedback() && context.player() != null)
 		{
 			context.player().sendSystemMessage(StringUtils.translate("servux.scheduler.feedback.aborted", context.name(), (System.currentTimeMillis() - context.startTime())), false);
 		}
