@@ -267,7 +267,10 @@ public abstract class TaskProcessChunkMultiPhase extends TaskProcessChunkBase
 	private ParseResults<CommandSourceStack> parseCommand(MinecraftServer server, final String cmd)
 	{
 		CommandDispatcher<CommandSourceStack> dispatch = server.getCommands().getDispatcher();
-		return dispatch.parse(cmd, this.context.player().createCommandSourceStack());
+		CommandSourceStack source = this.context.player() != null
+		                           ? this.context.player().createCommandSourceStack()
+		                           : server.createCommandSourceStack();
+		return dispatch.parse(cmd, source);
 	}
 
 //	protected void sendQueuedCommands()
