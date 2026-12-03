@@ -685,8 +685,8 @@ public class LitematicsDataProvider extends DataProviderBase
 		return switch (kind)
 		{
 			case VERIFY -> this.hasPermissionsForVerify(source);
-			case ANALYZE -> this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".analyze", this.analyzePermissionLevel.getValue());
-			case MATERIALS -> this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".materials", this.materialsPermissionLevel.getValue());
+			case ANALYZE -> this.hasPermissionsForAnalyze(source);
+			case MATERIALS -> this.hasPermissionsForMaterials(source);
 		};
 	}
 
@@ -1344,8 +1344,11 @@ public class LitematicsDataProvider extends DataProviderBase
 
 		ServerPlayer player = this.taskPlayerFor(level, owner, source);
 
-		if (player == null)
+		// Judged here rather than by each caller, so that every way in - a packet, a player's
+		// command or the console - goes through the same gate
+		if (!this.canStartTask(ServerTaskKind.ANALYZE, player, source))
 		{
+			Servux.debugLog("litematic_data: Denying analysis of area '{}', Insufficient Permissions.", area.getName());
 			return null;
 		}
 
@@ -1358,7 +1361,8 @@ public class LitematicsDataProvider extends DataProviderBase
 			return null;
 		}
 
-		TaskContext ctx = new TaskContext(level.getServer(), level, player, area.getName(), System.currentTimeMillis());
+		TaskContext ctx = new TaskContext(level.getServer(), level, player, area.getEffectiveOrigin(),
+		                                  area.getName(), System.currentTimeMillis(), null);
 
 		ServerChunkLoader chunkLoader = this.chunkWalkForceLoadChunks.getValue()
 		                              ? new ServerChunkLoader(level,
@@ -1481,8 +1485,11 @@ public class LitematicsDataProvider extends DataProviderBase
 	{
 		ServerPlayer player = this.taskPlayerFor(level, owner, source);
 
-		if (player == null)
+		// Judged here rather than by each caller, so that every way in - a packet, a player's
+		// command or the console - goes through the same gate
+		if (!this.canStartTask(ServerTaskKind.MATERIALS, player, source))
 		{
+			Servux.debugLog("litematic_data: Denying material list of placement '{}', Insufficient Permissions.", placement.getName());
 			return null;
 		}
 
@@ -1495,7 +1502,8 @@ public class LitematicsDataProvider extends DataProviderBase
 			return null;
 		}
 
-		TaskContext ctx = new TaskContext(level.getServer(), level, player, placement.getName(), System.currentTimeMillis());
+		TaskContext ctx = new TaskContext(level.getServer(), level, player, placement.getOrigin(),
+		                                  placement.getName(), System.currentTimeMillis(), null);
 
 		// A layer range only takes effect when the behavior asks for it; see shouldPasteBlock()
 		PasteLayerBehavior layerBehavior = layerRange != null ? PasteLayerBehavior.RENDERED_ONLY : PasteLayerBehavior.ALL;
@@ -1673,6 +1681,18 @@ public class LitematicsDataProvider extends DataProviderBase
 	public boolean hasPermissionsForVerify(CommandSourceStack source)
 	{
 		return this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".verify", this.verifyPermissionLevel.getValue());
+	}
+
+	/** {@link #hasPermissionsForAnalyze(ServerPlayer)} for a command source, which may be the console. */
+	public boolean hasPermissionsForAnalyze(CommandSourceStack source)
+	{
+		return this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".analyze", this.analyzePermissionLevel.getValue());
+	}
+
+	/** {@link #hasPermissionsForMaterials(ServerPlayer)} for a command source, which may be the console. */
+	public boolean hasPermissionsForMaterials(CommandSourceStack source)
+	{
+		return this.hasPermission(source) && PermissionsUtil.check(source, this.permNode + ".materials", this.materialsPermissionLevel.getValue());
 	}
 
 	public boolean hasPermissionsForAnalyze(ServerPlayer player)
